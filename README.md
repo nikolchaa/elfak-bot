@@ -1,15 +1,14 @@
 # 🤖 SIP Elfak Bot
 
-Fast, robust scraper and Discord notifier for [SIP Elfak](https://sip.elfak.ni.ac.rs/).
+Scraper and Discord notifier for [SIP Elfak](https://sip.elfak.ni.ac.rs/). A scheduled GitHub Action looks for new announcements and posts each one to a Discord channel through a webhook.
 
 ## 🎯 Features
 
-- **Lightning-fast scraping** using `httpx` (async) + `selectolax` (Rust-based parser)
-- **Discord notifications** via webhook with rich embeds
-- **Automatic deduplication** - tracks seen articles in `state.json`
-- **Smart first-run** - won't spam all historical posts
-- **GitHub Actions automation** - runs every 15 minutes
-- **Auto-commit state** - persists tracking data back to the repo
+- **Rich Discord embeds** with the article text, bold, lists, clickable links and table rows
+- **Tracks what was posted** in `state.json`, committed back to the repo
+- **Retries**: an article that couldn't be fetched or posted is tried again on the next run
+- **Visible failures**: the run fails if a page or a post fails, or if a listing page has no article links
+- **Quiet first run**: without a state file only the 3 newest articles are posted
 
 ## 📋 Requirements
 
@@ -19,134 +18,67 @@ Fast, robust scraper and Discord notifier for [SIP Elfak](https://sip.elfak.ni.a
 
 ## 🚀 Setup
 
-### 1. Clone the repository
+See [QUICKSTART.md](QUICKSTART.md). In short: add your webhook URL as a repository secret named `DISCORD_WEBHOOK`, then enable Actions.
 
-```bash
-git clone <your-repo-url>
-cd elfak-bot
-```
+The workflow in [.github/workflows/sip.yml](.github/workflows/sip.yml) is scheduled for 07:17, 11:17 and 15:17 UTC and can also be started from the Actions tab. GitHub often starts scheduled runs late, sometimes by hours.
 
-### 2. Install dependencies
+## 🧪 Running locally
+
+A run posts to whatever webhook you give it and updates `state.json`, so use a test channel.
 
 ```bash
 pip install -r requirements.txt
-```
-
-### 3. Configure Discord webhook
-
-Create a Discord webhook:
-
-1. Go to your Discord server settings
-2. Navigate to Integrations → Webhooks
-3. Click "New Webhook"
-4. Copy the webhook URL
-
-### 4. Set up GitHub Secrets
-
-1. Go to your repository Settings → Secrets and variables → Actions
-2. Click "New repository secret"
-3. Name: `DISCORD_WEBHOOK`
-4. Value: Your Discord webhook URL
-
-### 5. Enable GitHub Actions
-
-The workflow is defined in [.github/workflows/sip.yml](.github/workflows/sip.yml) and will:
-
-- Run automatically every 15 minutes
-- Check for new posts
-- Send Discord notifications
-- Commit updated `state.json` back to the repo
-
-You can also trigger it manually via the Actions tab.
-
-## 🧪 Local Testing
-
-Run the scraper locally:
-
-```bash
-# Set the webhook URL
 export DISCORD_WEBHOOK="your-webhook-url-here"
-
-# Run the scraper
 python watcher.py
 ```
 
 On Windows (PowerShell):
 
 ```powershell
+pip install -r requirements.txt
 $env:DISCORD_WEBHOOK = "your-webhook-url-here"
 python watcher.py
 ```
+
+## 🛡️ How it works
+
+1. Reads the home page and 11 category pages (first page of each) and collects `/article/` links
+2. Skips URLs already listed in `state.json`
+3. Fetches each new article and extracts its title, date, image and body
+4. Drops articles dated before 1 December 2025
+5. Merges articles whose title and full text are identical
+6. Posts the rest oldest first, recording each one as soon as Discord accepts it
+
+The category shown in Discord comes from the article's URL. Details are in [ARCHITECTURE.md](ARCHITECTURE.md), and the message format is in [DISCORD_EXAMPLE.md](DISCORD_EXAMPLE.md).
+
+## 🔧 Configuration
+
+Constants at the top of `watcher.py`:
+
+| Constant | Meaning |
+| --- | --- |
+| `WATCHED_CATEGORIES` | Category listings scanned besides the home page |
+| `CATEGORY_NAMES` | Names shown in Discord for each category |
+| `CUTOFF_DATE` | Older articles are never posted |
+| `MAX_INITIAL_POSTS` | Articles posted when there is no state yet |
+| `RATE_LIMIT_SLEEP` | Pause between article fetches |
+| `DISCORD_SEND_DELAY` | Pause between Discord posts |
+| `DISCORD_MAX_ATTEMPTS` | Tries per message on rate limits and server errors |
 
 ## 📁 Files
 
 - **`watcher.py`** - Main scraper script
 - **`requirements.txt`** - Python dependencies
-- **`state.json`** - Tracks seen articles (auto-updated)
+- **`state.json`** - URLs already handled (updated by the workflow)
 - **`.github/workflows/sip.yml`** - GitHub Actions workflow
-
-## 🔧 Configuration
-
-Edit these constants in `watcher.py`:
-
-```python
-BASE_URL = "https://sip.elfak.ni.ac.rs"
-SOURCES = [
-    {"url": f"{BASE_URL}/", "name": "Naslovna"},
-    {"url": f"{BASE_URL}/category/ostalo", "name": "Ostalo"},
-]
-RATE_LIMIT_SLEEP = 0.7  # seconds between article fetches
-MAX_INITIAL_POSTS = 3   # max posts to announce on first run
-```
-
-## 🆕 Recent Improvements
-
-- **Chronological posting**: All Discord notifications are sent in order of article publication date (oldest first).
-- **Deduplication by title and content**: Bot will not post duplicate articles even if URLs differ, as long as title and first 500 characters of content match.
-- **Accurate timestamp**: Discord embed timestamp matches the actual article date and time (e.g. "Сре, 31. Дец, 2025. у 12:48"), not the time of posting.
-- **Bot profile and avatar**: Bot uses the name "Elfak SIP" and attempts to use the official Elfak logo as avatar (requires public PNG/JPG URL).
-- **Date filtering**: Only articles published after December 1, 2025 are posted to Discord.
-- **Serbian date parsing**: Supports Cyrillic month names and parses time ("у HH:MM") for precise timestamps.
-
-## 🎨 Discord Embed Format
-
-- **Title**: Article title (clickable link)
-- **URL**: Direct link to the article
-- **Description**: Full content, formatted with Markdown (bold, links, lists)
-- **Category & Date**: Shown as embed fields
-- **Image/Thumbnail**: If available
-- **Color**: Bright blue
-- **Timestamp**: Actual article date/time
-- **Footer**: "SIP Elfak Bot"
-- **Bot name**: "Elfak SIP"
-- **Avatar**: Elfak logo (if public URL is available)
-
-## 🛡️ How it works
-
-1. **Scraping**: Fetches all 15 SIP categories
-2. **Article extraction**: Finds all `/article/` links and extracts titles, dates, and content
-3. **Deduplication**: Uses title + content for uniqueness, not just URL
-4. **Date extraction**: Parses Serbian date format including time
-5. **State management**: Compares against `state.json` to find new articles
-6. **Date filtering**: Skips articles before Dec 1, 2025
-7. **Chronological posting**: Sorts articles by publication date before sending
-8. **Rate limiting**: Sleeps 2s between Discord posts
-9. **Discord notification**: Sends rich embeds for each new article
-10. **State persistence**: Updates `state.json` and commits back to repo
-
-## 📊 Performance
-
-- **Async I/O**: Concurrent HTTP requests with `httpx`
-- **Fast parsing**: `selectolax` is 5-25x faster than BeautifulSoup
-- **Smart caching**: GitHub Actions uses pip cache
-- **Minimal overhead**: Typically completes in 5-15 seconds
 
 ## 🐛 Troubleshooting
 
-- **No avatar?** Make sure the logo URL is a public PNG/JPG. Discord may not support SVG or private links.
-- **Wrong timestamp?** Check that the article date is in the expected Serbian format (e.g. "у HH:MM").
-- **Duplicates?** Only truly identical title+content will be skipped; minor changes will be posted.
-- **Missing articles?** Only posts after Dec 1, 2025 are sent.
+- **A run is red.** The end of its log lists each problem. Posts that succeeded are still recorded.
+- **"Cannot read state.json".** The file is damaged, and the bot stops so it doesn't repost old articles. Restore it from git history.
+- **A long article is cut off.** Discord limits an embed to 4096 characters. Very large tables (exam timetables, course link lists) end with a note pointing to the article.
+- **An edited article wasn't posted again.** Articles are tracked by URL, so edits in place are not announced.
+- **Missing articles.** Only articles dated from 1 December 2025 onwards are posted, and only the first page of each listing is read.
 
 ## 📝 License
 
@@ -156,6 +88,6 @@ See [LICENSE](LICENSE) file.
 
 Built with:
 
-- [httpx](https://www.python-httpx.org/) - Fast async HTTP client
+- [httpx](https://www.python-httpx.org/) - Async HTTP client
 - [selectolax](https://github.com/rushter/selectolax) - Fast HTML parser
 - GitHub Actions for automation

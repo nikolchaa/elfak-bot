@@ -47,3 +47,6 @@ htmlcov/
 
 # Don't ignore state.json - we need it in the repo!
 # state.json is tracked and auto-committed by GitHub Actions
+
+# Left behind only if a state save is interrupted
+state.json.tmp

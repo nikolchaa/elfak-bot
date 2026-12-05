@@ -1,16 +1,23 @@
 name: SIP Elfak Watcher
 
 on:
-  # Run every day at 16:00 (UTC)
+  # Run at 07:17, 11:17 and 15:17 UTC. GitHub often starts scheduled runs hours
+  # late (especially ones set on the hour), so extra slots shorten the wait.
   schedule:
-    - cron: "0 15 * * *"
+    - cron: "17 7,11,15 * * *"
 
   # Allow manual trigger
   workflow_dispatch:
 
+# One run at a time, so two runs never post the same article
+concurrency:
+  group: sip-watcher
+  cancel-in-progress: false
+
 jobs:
   scrape-and-notify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     permissions:
       contents: write # Needed to push state.json changes
@@ -20,6 +27,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # The branch tip, not the commit that queued the run: it has the latest state
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -38,6 +47,8 @@ jobs:
         run: python watcher.py
 
       - name: Commit and push state changes
+        # Also after a failed or cancelled run, so posted articles stay recorded
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -52,6 +63,14 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "chore: update SIP articles state"
-            git push
-            echo "State updated and pushed"
+            for attempt in 1 2 3; do
+              if git pull --rebase && git push; then
+                echo "State updated and pushed"
+                exit 0
+              fi
+              git rebase --abort 2>/dev/null || true
+              sleep $((attempt * 5))
+            done
+            echo "Could not push state.json"
+            exit 1
           fi

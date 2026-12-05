@@ -1,58 +1,43 @@
-# Example Discord Embed Output
+# Example Discord Embed
 
-When a new article is detected, the bot sends a Discord embed like this:
+Each new article is posted as one embed.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│ 🔵 SIP Elfak Notifier                                   │
-├─────────────────────────────────────────────────────────┤
-│                                                          │
-│ **Važno obaveštenje za studente**                       │
-│ (Clickable link to full article)                        │
-│                                                          │
-│ 📅 **Datum:** 04.01.2026                                │
-│ 📌 **Izvor:** SIP – Naslovna                            │
-│                                                          │
-│ ───────────────────────────────────────────────────     │
-│ SIP Elfak Bot · Today at 10:15 AM                       │
-└─────────────────────────────────────────────────────────┘
-```
+## Embed structure
 
-## Embed Structure
-
-- **Color**: Blue (#00A8E8)
-- **Title**: Article title (max 256 chars)
-- **URL**: Direct link to the article
-- **Description**: Contains:
-  - Date (if available from article page)
-  - Source section name
-- **Timestamp**: ISO 8601 format (Discord auto-converts to user's timezone)
+- **Author**: "SIP Elfak", linking to the site
+- **Title**: article title (max 256 characters), linking to the article
+- **Description**: article text as Markdown (max 4096 characters)
+- **Fields**: publication date and category
+- **Thumbnail**: the article's first image; shown full size when the text is under 100 characters
+- **Timestamp**: publication date and time
 - **Footer**: "SIP Elfak Bot"
-- **Username**: "SIP Elfak Notifier"
+- **Color**: blue (`#0099FF`)
+- **Username**: "Elfak SIP"
 
-## Example JSON Payload
+## Example JSON payload
 
 ```json
 {
   "embeds": [
     {
-      "title": "Važno obaveštenje za studente",
-      "url": "https://sip.elfak.ni.ac.rs/article/12345",
-      "description": "📅 **Datum:** 04.01.2026\n📌 **Izvor:** SIP – Naslovna",
-      "color": 43752,
-      "timestamp": "2026-01-04T10:15:00.000Z",
-      "footer": {
-        "text": "SIP Elfak Bot"
-      }
+      "author": { "name": "SIP Elfak", "url": "https://sip.elfak.ni.ac.rs" },
+      "title": "Пример обавештења",
+      "url": "https://sip.elfak.ni.ac.rs/article/nastava/primer",
+      "description": "Објављен је **распоред часова**.\n\nРачунарство и информатика | [III](https://sip.elfak.ni.ac.rs/downloads/primer.pdf)\n\nВише информација: https://example.com/prijava",
+      "color": 39423,
+      "timestamp": "2026-12-04T14:43:00+01:00",
+      "fields": [
+        { "name": "📅 Објављено", "value": "Пет, 4. Дец, 2026. у 14:43", "inline": true },
+        { "name": "📂 Категорија", "value": "Настава", "inline": true }
+      ],
+      "footer": { "text": "SIP Elfak Bot" }
     }
   ],
-  "username": "SIP Elfak Notifier"
+  "username": "Elfak SIP",
+  "avatar_url": "https://example.com/avatar.png"
 }
 ```
 
-## Rate Limiting
+## Rate limiting
 
-- Discord allows up to 30 requests per minute per webhook
-- The bot sleeps 0.5s between notifications
-- Typical batch: 1-5 new articles every 15 minutes
-- Well within safe limits
+The bot waits 2 seconds between messages. If Discord answers with a rate limit, it waits as long as Discord asks and tries again.

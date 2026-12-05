@@ -2,181 +2,96 @@
 
 ## 🚀 5-Minute Setup
 
-### Step 1: Get Your Discord Webhook
+### Step 1: Get your Discord webhook
 
-1. Open Discord and go to your server
+1. Open your Discord server
 2. Go to **Server Settings** → **Integrations** → **Webhooks**
-3. Click **New Webhook** (or **Create Webhook**)
-4. Give it a name like "SIP Elfak Notifier"
-5. Choose the channel where you want notifications
-6. Click **Copy Webhook URL**
-7. Save this URL - you'll need it next!
+3. Click **New Webhook**
+4. Choose the channel where you want notifications
+5. Click **Copy Webhook URL**
 
-### Step 2: Add Webhook to GitHub Secrets
+### Step 2: Add the webhook to GitHub Secrets
 
 1. Go to your GitHub repository
-2. Click **Settings** (top menu)
+2. Click **Settings**
 3. In the left sidebar: **Secrets and variables** → **Actions**
 4. Click **New repository secret**
 5. Name: `DISCORD_WEBHOOK`
-6. Value: Paste your webhook URL
+6. Value: paste your webhook URL
 7. Click **Add secret**
 
-### Step 3: Push Code to GitHub
+### Step 3: Decide where to start
 
-```bash
-git add .
-git commit -m "Initial setup"
-git push
-```
+The repository includes a `state.json` listing articles that were already handled. Keep it to continue from there, or delete it to start fresh.
 
 ### Step 4: Enable GitHub Actions
 
 1. Go to the **Actions** tab in your repository
-2. If prompted, click **I understand my workflows, go ahead and enable them**
-3. You should see the "SIP Elfak Watcher" workflow
+2. If prompted, enable workflows
+3. You should see the **SIP Elfak Watcher** workflow
 
-### Step 5: Test It!
+### Step 5: Test it
 
-**Option A: Wait for automatic run** (next 15-minute interval)
+Either wait for the next scheduled run (07:17, 11:17 or 15:17 UTC, often later), or open **SIP Elfak Watcher** and click **Run workflow**.
 
-**Option B: Manual trigger** (instant)
+## ✅ What to expect
 
-1. Click on **SIP Elfak Watcher** workflow
-2. Click **Run workflow** dropdown
-3. Click **Run workflow** button
-4. Wait ~30 seconds
-5. Check your Discord channel! 🎉
+**Without a state file**, the bot posts the 3 newest articles and records all the others as seen. Every listing page has to load for this first run; otherwise nothing is posted or saved.
 
-## ✅ What to Expect
+**After that**, each run posts the new articles, oldest first, and commits `state.json`. A run with nothing new posts and commits nothing.
 
-### First Run
+## 🧪 Local testing (optional)
 
-- Bot will find existing articles
-- Will notify you of the **3 most recent** posts only
-- All others are marked as "seen" (no spam!)
-- `state.json` gets committed to the repo
-
-### Subsequent Runs (every 15 min)
-
-- Bot checks for **new** articles only
-- Sends Discord embed for each new post
-- Updates `state.json` automatically
-
-## 🧪 Local Testing (Optional)
-
-Want to test before pushing to GitHub?
+Use a test channel: the run really posts, and it updates your local `state.json`.
 
 ```bash
-# Install dependencies
 pip install -r requirements.txt
 
-# Set webhook (Linux/Mac)
+# Linux/Mac
 export DISCORD_WEBHOOK="your-webhook-url"
 
-# Set webhook (Windows PowerShell)
+# Windows PowerShell
 $env:DISCORD_WEBHOOK = "your-webhook-url"
 
-# Run the bot
 python watcher.py
 ```
 
-You should see output like:
-
-```
-🚀 SIP Elfak Bot starting...
-⏰ Timestamp: 2026-01-04T10:15:00.000Z
-📋 Loaded state: 0 URLs already seen
-🔍 Scraping: https://sip.elfak.ni.ac.rs/
-📄 Extracted 15 articles from Naslovna
-🔍 Scraping: https://sip.elfak.ni.ac.rs/category/ostalo
-📄 Extracted 8 articles from Ostalo
-📊 Total unique articles found: 20
-🆕 New articles: 20
-⚡ First run detected - limiting to 3 most recent posts
-
-🔔 Processing 1/3: Važno obaveštenje...
-✅ Discord notification sent: Važno obaveštenje
-...
-✅ State saved: 20 URLs tracked
-✨ Done! Processed 3 new articles.
-```
-
-## 🎯 Verify It's Working
-
-Check these indicators:
-
-1. **GitHub Actions**
-
-   - Go to **Actions** tab
-   - See green checkmarks ✅
-   - Click on latest run to see logs
-
-2. **Discord Channel**
-
-   - See new message from your webhook
-   - Rich embed with blue color
-   - Title is clickable link
-
-3. **Repository**
-   - `state.json` file updated
-   - Commit message: "🤖 Update state.json [skip ci]"
-
 ## 🔧 Customize
 
-Edit [watcher.py](watcher.py) to change:
+Watch more categories by adding their slug (from `/category/<slug>`) in `watcher.py`:
 
 ```python
-# Check more pages
-SOURCES = [
-    {"url": f"{BASE_URL}/", "name": "Naslovna"},
-    {"url": f"{BASE_URL}/category/ostalo", "name": "Ostalo"},
-    {"url": f"{BASE_URL}/category/vesti", "name": "Vesti"},  # Add more!
+WATCHED_CATEGORIES = [
+    "nastava", "kalendar", "polaganje-ispita",
+    # ...
+    "rezultati",
 ]
-
-# Faster/slower scraping
-RATE_LIMIT_SLEEP = 0.7  # seconds
-
-# More posts on first run
-MAX_INITIAL_POSTS = 3  # increase if you want
 ```
 
-Edit [.github/workflows/sip.yml](.github/workflows/sip.yml) to change schedule:
+Adding a category makes its listed articles from 1 December 2025 onwards count as new, so they will all be posted on the next run.
+
+Change the schedule in [.github/workflows/sip.yml](.github/workflows/sip.yml):
 
 ```yaml
 schedule:
-  - cron: "*/15 * * * *" # Every 15 minutes
-  # - cron: '*/5 * * * *'   # Every 5 minutes
-  # - cron: '0 * * * *'     # Every hour
-  # - cron: '0 */2 * * *'   # Every 2 hours
+  - cron: "17 7,11,15 * * *" # 07:17, 11:17 and 15:17 UTC
 ```
 
 ## ❓ Troubleshooting
 
-**"No Discord notifications"**
+**No Discord notifications**
 
-- Check that `DISCORD_WEBHOOK` secret is set correctly
-- Verify webhook URL works by pasting it in a tool like Postman
-- Check GitHub Actions logs for errors
+- Check that the `DISCORD_WEBHOOK` secret is set correctly
+- Check the end of the run's log; every problem is listed there
 
-**"Duplicate notifications"**
+**Duplicate notifications**
 
-- This shouldn't happen if `state.json` is being committed
-- Check the Actions logs to see if commit/push is working
-- Verify git permissions in workflow
+- Check that the "Commit and push state changes" step succeeded
+- If Discord didn't answer in time, the message may have arrived and will be sent again
 
-**"Missing new posts"**
+**Missing new posts**
 
-- The site might have changed structure
-- Check the scraper logs in GitHub Actions
-- Open an issue with details
+- The site may have changed its structure
+- Check the run's log in GitHub Actions
 
-## 🆘 Need Help?
-
-- Check [README.md](README.md) for full documentation
-- Review [GitHub Actions logs](../../actions)
-- Check [DISCORD_EXAMPLE.md](DISCORD_EXAMPLE.md) for embed format
-
----
-
-**That's it!** Your bot is now watching SIP Elfak 24/7 and will ping you whenever something new appears. 🎉
+See [README.md](README.md) for more.
